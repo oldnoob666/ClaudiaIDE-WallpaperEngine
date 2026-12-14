@@ -186,70 +186,27 @@ namespace ClaudiaIDE.Settings
 
         public static Setting Initialize(DTE serviceProvider)
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             var settings = Instance;
             if (settings.ServiceProvider == null || settings.ServiceProvider != serviceProvider)
                 settings.ServiceProvider = serviceProvider;
             try
             {
-                var solfile = VisualStudioUtility.GetSolutionSettingsFileFullPath();
-                if (!string.IsNullOrWhiteSpace(solfile))
-                {
-                    var solconf = Deserialize(solfile);
-                    settings.BackgroundImageAbsolutePath = solconf.BackgroundImageAbsolutePath;
-                    settings.BackgroundImagesDirectoryAbsolutePath = solconf.BackgroundImagesDirectoryAbsolutePath;
-                    settings.ExpandToIDE = solconf.ExpandToIDE;
-                    settings.TransparentToolWindows = solconf.TransparentToolWindows;
-                    settings.Extensions = solconf.Extensions;
-                    settings.ImageBackgroundType = solconf.ImageBackgroundType;
-                    settings.WallpaperEngineDirectory = solconf.WallpaperEngineDirectory;
-                    settings.WallpaperEngineMonitor = solconf.WallpaperEngineMonitor;
-                    settings.ImageFadeAnimationInterval = solconf.ImageFadeAnimationInterval;
-                    settings.ImageStretch = solconf.ImageStretch;
-                    settings.LoopSlideshow = solconf.LoopSlideshow;
-                    settings.MaxHeight = solconf.MaxHeight;
-                    settings.MaxWidth = solconf.MaxWidth;
-                    settings.Opacity = solconf.Opacity;
-                    settings.PositionHorizon = solconf.PositionHorizon;
-                    settings.PositionVertical = solconf.PositionVertical;
-                    settings.ShuffleSlideshow = solconf.ShuffleSlideshow;
-                    settings.IncludeSubdirectories = solconf.IncludeSubdirectories;
-                    settings.SoftEdgeX = solconf.SoftEdgeX;
-                    settings.SoftEdgeY = solconf.SoftEdgeY;
-                    settings.BlurRadius = solconf.BlurRadius;
-                    settings.BlurMethod = solconf.BlurMethod;
-                    settings.UpdateImageInterval = solconf.UpdateImageInterval;
-                    settings.ViewBoxPointX = solconf.ViewBoxPointX;
-                    settings.ViewBoxPointY = solconf.ViewBoxPointY;
-                    settings.SolutionConfigFilePath = solfile;
-                    settings.IsLimitToMainlyEditorWindow = solconf.IsLimitToMainlyEditorWindow;
-                    settings.TileMode = solconf.TileMode;
-                    settings.ViewPortHeight = solconf.ViewPortHeight;
-                    settings.ViewPortWidth = solconf.ViewPortWidth;
-                    settings.ViewPortPointX = solconf.ViewPortPointX;
-                    settings.ViewPortPointY = solconf.ViewPortPointY;
-                    settings.WebSingleUrl = solconf.WebSingleUrl;
-                    settings.WebApiEndpoint = solconf.WebApiEndpoint;
-                    settings.WebApiJsonKey = solconf.WebApiJsonKey;
-                    settings.WebApiDownloadInterval = solconf.WebApiDownloadInterval;
-                    settings.IsTransparentToStickyScroll = solconf.IsTransparentToStickyScroll;
-                    settings.IsTransparentToContentMargin = solconf.IsTransparentToContentMargin;
-                    settings.StickyScrollColor = solconf.StickyScrollColor;
-                    settings.EditorBackgroundColor = solconf.EditorBackgroundColor;
-                    settings.StickyScrollColorObject = settings.StickyScrollColor.TryGetColor(out var sc) ? sc : (Color?)null;
-                    settings.EditorBackgroundColorObject = settings.EditorBackgroundColor.TryGetColor(out var ec) ? ec : (Color?)null;
-                }
+                // Instance already resolved the solution path. Use the same
+                // mapping as a later reload so both paths keep identical settings.
+                if (!string.IsNullOrWhiteSpace(settings.SolutionConfigFilePath))
+                    settings.Load(settings.SolutionConfigFilePath);
                 else
                 {
                     settings.Load();
+                    settings.ApplyWallpaperEngineSession();
                 }
+                return settings;
             }
             catch
             {
                 return Deserialize();
             }
-
-            settings.ApplyWallpaperEngineSession();
-            return settings;
         }
 
         internal void EnableWallpaperEngineForSession(string directory, string monitor)
@@ -384,8 +341,8 @@ namespace ClaudiaIDE.Settings
             TileMode = solconf.TileMode;
             ViewPortHeight = solconf.ViewPortHeight;
             ViewPortWidth = solconf.ViewPortWidth;
-            ViewPortHeight = solconf.ViewPortPointX;
-            ViewPortWidth = solconf.ViewPortPointY;
+            ViewPortPointX = solconf.ViewPortPointX;
+            ViewPortPointY = solconf.ViewPortPointY;
             WebSingleUrl = solconf.WebSingleUrl;
             WebApiEndpoint = solconf.WebApiEndpoint;
             WebApiJsonKey = solconf.WebApiJsonKey;

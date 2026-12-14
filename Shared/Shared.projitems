@@ -15,6 +15,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)WallpaperEngine\WallpaperSetupWindow.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WallpaperEngine\WallpaperHost.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WallpaperEngine\WallpaperBackground.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)WallpaperEngine\BackgroundOverrides.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WallpaperEngine\WallpaperSurface.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WallpaperEngine\ToolWindowTransparency.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WallpaperEngine\IdeWallpaperBackground.cs" />

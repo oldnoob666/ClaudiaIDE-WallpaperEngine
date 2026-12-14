@@ -46,7 +46,7 @@ try
     {
         host.Configure(root, "Monitor0");
         client.DefaultRequestHeaders.Add("X-ClaudiaIDE", "1");
-        await client.GetStringAsync(host.BaseUrl + "state");
+        var original = await client.GetStringAsync(host.BaseUrl + "state");
         try
         {
             Check(firstQuery.Wait(TimeSpan.FromSeconds(2)), "blocked query established before reconfigure");
@@ -54,6 +54,8 @@ try
             var changed = JObject.Parse(await client.GetStringAsync(host.BaseUrl + "state"));
             Check((string)changed["id"] == "", "new monitor does not reuse previous monitor state");
             Check(!secondQuery.Wait(200), "reconfigure cannot start overlapping live queries");
+            host.Configure(root, "Monitor0");
+            Check(await client.GetStringAsync(host.BaseUrl + "state") == original, "switching back replaces the cached monitor error with the original selection");
         }
         finally { releaseQuery.Set(); }
     }
@@ -98,6 +100,8 @@ try
             await Task.Delay(20); selected = JObject.Parse(await client.GetStringAsync(host.BaseUrl + "state"));
         }
         Check((string)selected["title"] == "实时场景", "successful background query replaces saved selection");
+        var polls = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.GetStringAsync(host.BaseUrl + "state")));
+        Check(polls.All(json => JToken.DeepEquals(JObject.Parse(json), selected)), "concurrent player polls see the same updated live state");
         Check(await client.GetStringAsync((string)selected["source"] + "scene.pkg") == "live scene", "published live state serves matching project assets");
     }
     using (var queryStarted = new ManualResetEventSlim())
@@ -131,6 +135,17 @@ try
         Check(entry == "videos/a b.mp4", "state retains nested project-relative video path");
         var encoded = string.Join("/", entry.Split('/').Select(Uri.EscapeDataString));
         Check(await client.GetStringAsync((string)selected["source"] + encoded) == "nested video", "nested video URL resolves original asset");
+    }
+    foreach (var invalidProfile in new JToken[] { JValue.CreateNull(), new JObject { ["general"] = "invalid" } })
+    {
+        File.WriteAllText(Path.Combine(root, "config.json"), new JObject { [Environment.UserName] = invalidProfile }.ToString());
+        using var host = new WallpaperHost(project, _ => true, (_, _) => null);
+        using var client = new HttpClient();
+        host.Configure(root, "Monitor0");
+        client.DefaultRequestHeaders.Add("X-ClaudiaIDE", "1");
+        var diagnostic = JObject.Parse(await client.GetStringAsync(host.BaseUrl + "state"));
+        Check((string)diagnostic["id"] == "" && (string)diagnostic["code"] == "read-failed" && !string.IsNullOrWhiteSpace((string)diagnostic["error"]),
+            "first poll reports malformed config structure: " + invalidProfile.Type);
     }
     Console.WriteLine($"All {passed} checks passed.");
 }

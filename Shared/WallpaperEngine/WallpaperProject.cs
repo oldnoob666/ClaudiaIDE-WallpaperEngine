@@ -20,9 +20,9 @@ namespace ClaudiaIDE.WallpaperEngine
                 var selected = (string)config[userName]?["general"]?["wallpaperconfig"]?["selectedwallpapers"]?[monitorName]?["file"];
                 return ResolveEntry(selected);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is Newtonsoft.Json.JsonException || e is ArgumentException || e is NotSupportedException)
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is Newtonsoft.Json.JsonException || e is ArgumentException || e is NotSupportedException || e is InvalidOperationException)
             {
-                return null; // WE may be replacing config.json while it is read.
+                return null; // The config may be incomplete or contain a scalar in place of an object.
             }
         }
 

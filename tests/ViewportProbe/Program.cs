@@ -88,6 +88,12 @@ internal static class Program
             hostRoot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
             hostRoot.ColumnDefinitions.Add(new ColumnDefinition());
             var margin = new Grid { Background = Brushes.Black };
+            var overlay = new Canvas();
+            margin.Children.Add(overlay);
+            var themedMarker = new Border();
+            hostRoot.Resources["MarkerBrush"] = Brushes.Green;
+            themedMarker.SetResourceReference(Border.BackgroundProperty, "MarkerBrush");
+            margin.Children.Add(themedMarker);
             var glyph = new Button { Content = "breakpoint", IsHitTestVisible = true };
             var transientMarker = new Border { Background = Brushes.Red }; margin.Children.Add(transientMarker);
             margin.Children.Add(glyph); hostRoot.Children.Add(margin);
@@ -108,15 +114,31 @@ internal static class Program
             if (!glyph.IsHitTestVisible || !glyph.IsEnabled || browser.IsHitTestVisible || margin.Background != Brushes.Transparent || view.Background != Brushes.Transparent)
             { Console.Error.WriteLine("FAIL gutter transparency or input preservation"); return 1; }
             Console.WriteLine("PASS wallpaper covers gutter+text; glyph input preserved");
+            if (overlay.Background != null)
+            { Console.Error.WriteLine("FAIL empty gutter overlay intercepts hits"); return 1; }
+            Console.WriteLine("PASS gutter overlay keeps its click-through null background");
             margin.Children.Remove(transientMarker); place.Invoke(background, null);
             if (transientMarker.Background != Brushes.Red)
             { Console.Error.WriteLine("FAIL detached gutter visuals are not restored/released"); return 1; }
             Console.WriteLine("PASS detached gutter visuals restored and released");
+            hostRoot.Resources["MarkerBrush"] = Brushes.Orange;
+            view.Background = Brushes.DarkBlue;
+            place.Invoke(background, null);
+            if (themedMarker.Background != Brushes.Transparent || view.Background != Brushes.Transparent)
+            { Console.Error.WriteLine("FAIL theme change exposed opaque editor backgrounds"); return 1; }
+            Console.WriteLine("PASS theme change keeps editor and gutter transparent");
             var surface = type.GetField("surface", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(background) as IDisposable;
             surface?.Dispose();
-            if (margin.Background != Brushes.Black || textArea.Background != Brushes.Black || view.Background != Brushes.Black)
+            if (margin.Background != Brushes.Black || textArea.Background != Brushes.Black)
             { Console.Error.WriteLine("FAIL original gutter/editor backgrounds not restored"); return 1; }
             Console.WriteLine("PASS original editor brushes restored on disposal");
+            if (view.Background != Brushes.DarkBlue || themedMarker.Background != Brushes.Orange)
+            { Console.Error.WriteLine("FAIL current theme not restored: editor=" + view.Background + " marker=" + themedMarker.Background); return 1; }
+            Console.WriteLine("PASS disposal restores current editor and gutter theme");
+            hostRoot.Resources["MarkerBrush"] = Brushes.Purple;
+            if (themedMarker.Background != Brushes.Purple)
+            { Console.Error.WriteLine("FAIL restored gutter resource no longer updates"); return 1; }
+            Console.WriteLine("PASS gutter resource remains live after disposal");
         }
         return 0;
     }

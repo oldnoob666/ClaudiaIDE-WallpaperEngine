@@ -43,7 +43,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="MessagePack" Version="3.1.7" PrivateAssets="all" />
+    <PackageReference Include="MessagePack" Version="3.1.12" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
     <PackageReference Include="MetroRadiance.Core" Version="2.4.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Build.Tasks.Core">

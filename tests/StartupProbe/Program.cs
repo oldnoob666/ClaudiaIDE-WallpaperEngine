@@ -21,7 +21,11 @@ internal static class Program
         try
         {
             var file = Path.Combine(directory, "test.claudiaide");
-            new Setting { ImageBackgroundType = ImageBackgroundType.Single, WallpaperEngineDirectory = "old", WallpaperEngineMonitor = "Monitor2" }.Serialize(file);
+            new Setting
+            {
+                ImageBackgroundType = ImageBackgroundType.Single, WallpaperEngineDirectory = "old", WallpaperEngineMonitor = "Monitor2",
+                ViewPortWidth = 0.75, ViewPortHeight = 0.5, ViewPortPointX = 0.25, ViewPortPointY = 0.125
+            }.Serialize(file);
             var original = File.ReadAllText(file);
             var selected = new Setting { SolutionConfigFilePath = file };
             var enable = typeof(Setting).GetMethod("EnableWallpaperEngineForSession", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -42,6 +46,9 @@ internal static class Program
             selected.Load(file);
             if (selected.ImageBackgroundType != ImageBackgroundType.Single) throw new Exception("FAIL explicit ordinary settings cannot clear the session override");
             Console.WriteLine("PASS clearing session restores ordinary solution settings");
+            if (selected.ViewPortWidth != 0.75 || selected.ViewPortHeight != 0.5 || selected.ViewPortPointX != 0.25 || selected.ViewPortPointY != 0.125)
+                throw new Exception("FAIL loading a solution mixes up the image viewport size and position");
+            Console.WriteLine("PASS solution settings preserve image viewport size and position independently");
             var transparent = typeof(Setting).GetProperty("TransparentToolWindows");
             transparent.SetValue(selected, true);
             selected.Serialize(file);

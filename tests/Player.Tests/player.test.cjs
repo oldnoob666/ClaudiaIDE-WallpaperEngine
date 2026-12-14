@@ -125,6 +125,57 @@ test('page disposal destroys scene and invalidates a delayed first-frame callbac
   assert.equal(h.messages.slice(before).some(m => m.kind === 'wallpaper-ready' && m.ready), false);
 });
 
+test('temporary state failures keep the decoded video and report each error once until recovery', async () => {
+  const h = harness('video'); await h.settle();
+  const video = h.videos[0], fetchState = h.context.fetch;
+  video.fire('playing'); video.frame();
+  const before = h.messages.length;
+  const unavailable = async () => ({ ok: false, status: 503 });
+  const errors = () => h.messages.slice(before).filter(m => m.error);
+  h.context.fetch = unavailable;
+  await h.intervals[0](); await h.intervals[0]();
+  assert.equal(video.paused, false);
+  assert.equal(h.target.style.visibility, 'visible');
+  assert.equal(errors().length, 1);
+  assert.match(errors()[0].text, /503/);
+  h.context.fetch = fetchState;
+  await h.intervals[0]();
+  assert.equal(h.context.wallpaperControl.diagnostics().error, '');
+  assert.equal(h.videos.length, 1, 'same selection reuses the original decoder');
+  h.context.fetch = unavailable;
+  await h.intervals[0]();
+  assert.equal(errors().length, 2);
+  assert.equal(h.messages.slice(before).some(m => m.kind === 'wallpaper-ready'), false);
+});
+
+test('invalid state data leaves the active scene intact until an explicit empty selection', async () => {
+  const h = harness(); await h.settle(); h.rendererReady(); await h.settle();
+  const fetchState = h.context.fetch;
+  h.scenes[0].options.onReady();
+  h.context.fetch = async () => ({ ok: true, json: async () => { throw new SyntaxError('incomplete JSON'); } });
+  await h.intervals[0]();
+  assert.equal(h.scenes[0].destroyed, undefined);
+  h.context.fetch = fetchState;
+  h.select({});
+  await h.intervals[0]();
+  assert.equal(h.target.style.visibility, 'visible');
+  h.select({ id: '', error: '请重新应用壁纸' });
+  await h.intervals[0](); await h.intervals[0]();
+  assert.equal(h.scenes[0].destroyed, true);
+  assert.equal(h.messages.filter(m => m.error && m.text === '请重新应用壁纸').length, 1);
+});
+
+test('a pending state response cannot create another player after page disposal', async () => {
+  const h = harness('video'); await h.settle();
+  h.select({ id: 'two', type: 'video', title: 'next', source: '/asset/two/', entry: 'next.mp4' });
+  const pending = h.intervals[0]();
+  h.events.pagehide();
+  const before = h.messages.length;
+  await pending;
+  assert.equal(h.videos.length, 1);
+  assert.equal(h.messages.length, before);
+});
+
 test('missing selection is reported as an actionable error to the native diagnostics window', async () => {
   const h = harness('video'); await h.settle();
   h.select({ id: '', error: '请重新应用壁纸', code: 'selection-missing' });

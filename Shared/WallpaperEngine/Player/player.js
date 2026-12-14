@@ -3,7 +3,7 @@
 const target = document.getElementById('wallpaper');
 const status = document.getElementById('status');
 let scene = null, video = null, current = '', busy = false, paused = false;
-let generation = 0, rendererTask = null;
+let generation = 0, rendererTask = null, stateError = '';
 function ready(value) {
   target.style.visibility = value ? 'visible' : 'hidden';
   if (window.chrome?.webview) window.chrome.webview.postMessage({ kind: 'wallpaper-ready', ready: value });
@@ -21,6 +21,10 @@ function renderer() {
 function report(text, error = false) {
   status.textContent = text || '';
   if (window.chrome?.webview) window.chrome.webview.postMessage({ kind: 'wallpaper-status', text: text || 'playing', current, error });
+}
+function reportStateError(text) {
+  if (text !== stateError) report(text, true);
+  stateError = text;
 }
 function release() {
   ++generation;
@@ -42,10 +46,26 @@ async function refresh() {
   if (busy || (document.hidden && !window.claudiaKeepAlive) || paused) return;
   busy = true;
   try {
-    const response = await fetch('state', { cache: 'no-store', headers: { 'X-ClaudiaIDE': '1' } });
-    if (!response.ok) throw new Error('壁纸状态读取失败：' + response.status);
-    const selected = await response.json();
-    if (!selected.id) { if (current) { release(); current = ''; } report(selected.error, true); return; }
+    const requestVersion = generation;
+    let selected;
+    try {
+      const response = await fetch('state', { cache: 'no-store', headers: { 'X-ClaudiaIDE': '1' } });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      selected = await response.json();
+      if (typeof selected?.id !== 'string') throw new Error('状态数据无效');
+    } catch (error) {
+      // A failed poll says nothing about the wallpaper already playing.
+      if (requestVersion === generation) reportStateError('壁纸状态读取失败：' + (error.message || String(error)));
+      return;
+    }
+    if (requestVersion !== generation) return;
+    if (!selected.id) {
+      if (current) { release(); current = ''; }
+      reportStateError(selected.error || '当前未选择壁纸');
+      return;
+    }
+    if (stateError && selected.id === current && status.textContent === stateError) report('');
+    stateError = '';
     if (selected.id === current) return;
     release(); current = selected.id;
     const version = generation;

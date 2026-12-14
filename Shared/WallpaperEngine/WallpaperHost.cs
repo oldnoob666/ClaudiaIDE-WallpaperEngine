@@ -29,7 +29,7 @@ namespace ClaudiaIDE.WallpaperEngine
         private string installDirectory = "";
         private string configuredDirectory;
         private string monitor = "Monitor0";
-        private object state;
+        private byte[] state;
         private DateTime checkedAt;
         private int configurationVersion;
         private bool refreshing;
@@ -91,7 +91,7 @@ namespace ClaudiaIDE.WallpaperEngine
             return WallpaperSetup.Inspect(directory, userName, selectedMonitor, liveEntry);
         }
 
-        private string GetState()
+        private byte[] GetState()
         {
             lock (gate)
             {
@@ -107,7 +107,7 @@ namespace ClaudiaIDE.WallpaperEngine
                     var version = configurationVersion;
                     _ = Task.Run(() => RefreshState(directory, selectedMonitor, version));
                 }
-                return JsonConvert.SerializeObject(state);
+                return state;
             }
         }
 
@@ -135,14 +135,18 @@ namespace ClaudiaIDE.WallpaperEngine
             }
         }
 
+        // Encode once per snapshot. All polling players can read the same bytes
+        // outside the lock, even after a refresh replaces the snapshot.
+        private static byte[] EncodeState(object value) => Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(value));
+
         // Called under gate; state and served project snapshots change together.
-        private object CreateState(WallpaperProject project)
+        private byte[] CreateState(WallpaperProject project)
         {
             if (project == null)
             {
                 var check = WallpaperSetup.Inspect(installDirectory, Environment.UserName, monitor);
-                return new { id = "", code = check.CanEnable ? "selection-unavailable" : check.Code,
-                    error = check.CanEnable ? "当前壁纸无法读取。请在 Wallpaper Engine 中重新应用视频或场景壁纸，然后打开「启用 Wallpaper Engine 动态背景」重新检测。" : check.Message };
+                return EncodeState(new { id = "", code = check.CanEnable ? "selection-unavailable" : check.Code,
+                    error = check.CanEnable ? "当前壁纸无法读取。请在 Wallpaper Engine 中重新应用视频或场景壁纸，然后打开「启用 Wallpaper Engine 动态背景」重新检测。" : check.Message });
             }
             string id;
             using (var hash = SHA256.Create())
@@ -152,7 +156,7 @@ namespace ClaudiaIDE.WallpaperEngine
                 if (projects.Count >= 8) projects.Remove(projects.Keys.First());
                 projects[id] = project;
             }
-            return new { id, type = project.Type, title = project.Title, source = BaseUrl + "asset/" + id + "/", entry = project.EntryPath.Substring(project.DirectoryPath.Length + 1).Replace('\\', '/') };
+            return EncodeState(new { id, type = project.Type, title = project.Title, source = BaseUrl + "asset/" + id + "/", entry = project.EntryPath.Substring(project.DirectoryPath.Length + 1).Replace('\\', '/') });
         }
 
         private static bool IsEngineRunning(string directory)
@@ -226,7 +230,7 @@ namespace ClaudiaIDE.WallpaperEngine
                     if (request.Headers["X-ClaudiaIDE"] != "1") { response.StatusCode = 403; return; }
                     response.ContentType = "application/json; charset=utf-8";
                     response.Headers["Cache-Control"] = "no-store";
-                    var data = Encoding.UTF8.GetBytes(GetState());
+                    var data = GetState();
                     response.ContentLength64 = data.Length;
                     if (request.HttpMethod == "GET") await response.OutputStream.WriteAsync(data, 0, data.Length).ConfigureAwait(false);
                     return;
